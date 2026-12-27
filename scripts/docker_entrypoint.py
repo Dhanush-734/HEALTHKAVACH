@@ -9,6 +9,7 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -73,6 +74,25 @@ def extract_runtime_bundle_safely(
                 shutil.copyfileobj(src, dst)
 
 
+class _CrossHostSafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Strip Authorization header when following cross-origin CDN redirects."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
+        new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_req is None:
+            return None
+        orig_host = urllib.parse.urlparse(req.full_url).netloc
+        new_host = urllib.parse.urlparse(new_req.full_url).netloc
+        if orig_host != new_host:
+            for hdr in list(new_req.headers):
+                if hdr.lower() == "authorization":
+                    new_req.remove_header(hdr)
+            for hdr in list(new_req.unredirected_hdrs):
+                if hdr.lower() == "authorization":
+                    new_req.unredirected_hdrs.pop(hdr, None)
+        return new_req
+
+
 def _restore_runtime_bundle_if_configured(
     duckdb_path: Path,
     reports_dir: Path,
@@ -95,8 +115,9 @@ def _restore_runtime_bundle_if_configured(
     try:
         with tempfile.NamedTemporaryFile(suffix=".tar.gz", delete=False) as tmp_file:
             tmp_path = Path(tmp_file.name)
+        opener = urllib.request.build_opener(_CrossHostSafeRedirectHandler())
         req = urllib.request.Request(bundle_url, headers=headers)
-        with urllib.request.urlopen(req, timeout=120) as resp, open(tmp_path, "wb") as out:
+        with opener.open(req, timeout=180) as resp, open(tmp_path, "wb") as out:
             shutil.copyfileobj(resp, out)
         extract_runtime_bundle_safely(tmp_path, duckdb_path=duckdb_path, reports_dir=reports_dir)
         logger.info("Runtime bundle restored cleanly.")

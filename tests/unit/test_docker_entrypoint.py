@@ -1,10 +1,15 @@
 """Unit tests for container runtime bundle safety checks."""
 
+import io
+import urllib.request
 from pathlib import Path
 import tarfile
 import pytest
 
-from scripts.docker_entrypoint import extract_runtime_bundle_safely
+from scripts.docker_entrypoint import (
+    _CrossHostSafeRedirectHandler,
+    extract_runtime_bundle_safely,
+)
 
 
 def test_extract_runtime_bundle_allows_valid_targets_only(tmp_path: Path) -> None:
@@ -29,8 +34,6 @@ def test_extract_runtime_bundle_allows_valid_targets_only(tmp_path: Path) -> Non
 
 
 def test_extract_runtime_bundle_rejects_path_traversal(tmp_path: Path) -> None:
-    import io
-
     archive_path = tmp_path / "evil.tar.gz"
     data = b"bad"
 
@@ -45,3 +48,34 @@ def test_extract_runtime_bundle_rejects_path_traversal(tmp_path: Path) -> None:
             duckdb_path=tmp_path / "out" / "cliniq.duckdb",
             reports_dir=tmp_path / "out" / "reports",
         )
+
+
+def test_cross_host_redirect_strips_authorization_header() -> None:
+    handler = _CrossHostSafeRedirectHandler()
+    orig_req = urllib.request.Request(
+        "https://huggingface.co/datasets/org/repo/resolve/main/bundle.tar.gz",
+        headers={"Authorization": "Bearer secret-token", "User-Agent": "test"},
+    )
+    redirected = handler.redirect_request(
+        orig_req,
+        io.BytesIO(b""),
+        302,
+        "Found",
+        {},
+        "https://cdn-lfs.xethub.hf.co/signed-object",
+    )
+    assert redirected is not None
+    assert "Authorization" not in redirected.headers
+    assert "Authorization" not in redirected.unredirected_hdrs
+    assert redirected.headers.get("User-agent") == "test"
+
+    same_host = handler.redirect_request(
+        orig_req,
+        io.BytesIO(b""),
+        302,
+        "Found",
+        {},
+        "https://huggingface.co/other-path",
+    )
+    assert same_host is not None
+    assert same_host.headers.get("Authorization") == "Bearer secret-token"
