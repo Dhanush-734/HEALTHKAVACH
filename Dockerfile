@@ -38,13 +38,13 @@ COPY reports/design_and_limitations.md ./reports/design_and_limitations.md
 COPY reports/final_verification_report.md ./reports/final_verification_report.md
 COPY --from=frontend-builder /build/frontend/dist ./frontend/dist
 
-RUN mkdir -p /app/data/processed /app/reports /dataset \
-    && chown -R 1000:1000 /app /dataset
+RUN mkdir -p /app/data/processed /app/reports /dataset /data/processed /data/reports \
+    && chown -R 1000:1000 /app /dataset /data
 
 USER 1000
 EXPOSE 7860
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=360s --retries=3 \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"7860\")}/api/v1/health')"]
 
 ENTRYPOINT ["python", "/app/scripts/docker_entrypoint.py"]
