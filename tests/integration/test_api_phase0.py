@@ -44,3 +44,42 @@ def test_root_cli_validates_schema_folder(tmp_path: Path) -> None:
         )
     assert root_cli.main(["--data", str(tmp_path), "--validate-only"]) == 0
     assert root_cli.main(["--data", str(tmp_path / "missing"), "--validate-only"]) == 1
+
+
+def test_spa_routes_do_not_swallow_missing_api_endpoints(tmp_path: Path, monkeypatch) -> None:
+    from app.core.config import get_settings
+    from app.main import create_app
+
+    dist_dir = tmp_path / "dist"
+    assets_dir = dist_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    (dist_dir / "index.html").write_text("<html><body>HEALTH KAVACH AI</body></html>", encoding="utf-8")
+    (assets_dir / "app.js").write_text("console.log('ok');", encoding="utf-8")
+
+    monkeypatch.setenv("FRONTEND_DIST_DIR", str(dist_dir))
+    get_settings.cache_clear()
+    try:
+        spa_app = create_app()
+        with TestClient(spa_app) as client:
+            missing_api = client.get("/api/v1/does-not-exist")
+            assert missing_api.status_code == 404
+            assert missing_api.json()["detail"] == "Not Found"
+
+            root_res = client.get("/")
+            assert root_res.status_code == 200
+            assert "HEALTH KAVACH AI" in root_res.text
+
+            spa_route = client.get("/pipeline")
+            assert spa_route.status_code == 200
+            assert "HEALTH KAVACH AI" in spa_route.text
+
+            asset_res = client.get("/assets/app.js")
+            assert asset_res.status_code == 200
+            assert "console.log('ok')" in asset_res.text
+
+            traversal = client.get("/../secret.txt")
+            assert traversal.status_code == 200
+            assert "HEALTH KAVACH AI" in traversal.text
+    finally:
+        monkeypatch.delenv("FRONTEND_DIST_DIR", raising=False)
+        get_settings.cache_clear()

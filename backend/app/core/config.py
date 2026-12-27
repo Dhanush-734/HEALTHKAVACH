@@ -48,6 +48,7 @@ class Settings(BaseSettings):
         alias="CLINIQ_DUCKDB_PATH",
     )
     reports_dir: str = Field(default="./reports", alias="CLINIQ_REPORTS_DIR")
+    frontend_dist_dir: str = Field(default="./frontend/dist", alias="FRONTEND_DIST_DIR")
 
     hmac_secret: Optional[str] = Field(
         default=None,

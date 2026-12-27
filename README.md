@@ -179,3 +179,30 @@ python -m pytest -v
 - **Differencing Guard Limitations**: `QueryLedger` implements a conservative stateful heuristic guard (not formal differential privacy with calibrated noise).
 - **Pseudonymization**: Removes direct identifiers and shifts dates, but does not constitute formal HIPAA/GDPR anonymization certification on its own.
 - **Unresolved Medications**: Non-standard medication descriptions (`1,487` rows in the hackathon dataset) are marked `unresolved` and excluded from metformin matching rather than guessed.
+
+---
+
+## 12. Single-Container Deployment (Docker / Hugging Face Spaces / Railway / Render)
+
+`Dockerfile` packages the built React SPA (`frontend/dist`) and FastAPI backend on a single origin (default port `7860`, non-root UID `1000`, no raw data or `.env` baked into the image).
+
+### Local Docker Build & Run (PowerShell)
+
+```powershell
+docker build -t health-kavach-ai .
+
+$secret = python -c "import secrets; print(secrets.token_hex(32))"
+docker run --rm -p 7860:7860 `
+  -e CLINIQ_HMAC_SECRET="$secret" `
+  -v "C:\Users\ACER\Desktop\clinical data platform\coherent-clinical-data-csv:/dataset:ro" `
+  -v "health_kavach_data:/app/data/processed" `
+  -v "health_kavach_reports:/app/reports" `
+  health-kavach-ai
+```
+
+Open `http://127.0.0.1:7860/` — on first boot, `scripts/docker_entrypoint.py` detects `/dataset` + `CLINIQ_HMAC_SECRET`, executes `python run.py --data /dataset` into persistent storage, and starts Uvicorn serving both `/api/v1/*` and the SPA.
+
+### Cloud Notes (Hugging Face Spaces / Railway / Render)
+
+- **Hugging Face Spaces (Docker SDK, 16 GB free RAM):** Uses `PORT=7860` and UID `1000` automatically. Set `CLINIQ_HMAC_SECRET` in Space *Secrets* and enable persistent storage (`/data`) pointing `CLINIQ_DUCKDB_PATH=/data/cliniq.duckdb` and `CLINIQ_REPORTS_DIR=/data/reports`.
+- **Railway / Render:** Attach a **>= 2 GB RAM** service with a persistent volume mounted at `/data`, set `CLINIQ_HMAC_SECRET`, `CLINIQ_DUCKDB_PATH=/data/cliniq.duckdb`, `CLINIQ_REPORTS_DIR=/data/reports`, and run `python run.py --data /dataset` once (or on boot when `/dataset` is attached).
