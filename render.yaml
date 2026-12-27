@@ -3,24 +3,24 @@ services:
     name: health-kavach-ai
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: standard # Recommended >= 2 GB RAM for 1.89M-row DuckDB ingestion
+    plan: free # Zero-cost tier (512 MB RAM, no credit card required)
     healthCheckPath: /api/v1/health
-    disk:
-      name: healthkavach-data
-      mountPath: /data
-      sizeGB: 2
     envVars:
       - key: PORT
         value: "7860"
       - key: APP_ENV
         value: production
       - key: CLINIQ_DUCKDB_PATH
-        value: /data/cliniq.duckdb
+        value: /app/data/processed/cliniq.duckdb
       - key: CLINIQ_REPORTS_DIR
-        value: /data/reports
+        value: /app/reports
       - key: CLINIQ_PROCESSED_DATA_DIR
-        value: /data/processed
+        value: /app/data/processed
       - key: CLINIQ_MIN_COHORT_THRESHOLD
         value: "10"
       - key: CLINIQ_HMAC_SECRET
-        sync: false # Set securely in Render dashboard -> Environment -> Secret Files / Env Vars
+        generateValue: true
+      # Optional: private tar.gz containing only secure_* DuckDB + aggregate JSON reports
+      # Set privately in Render Dashboard -> Environment if bootstrapping remote state:
+      # - CLINIQ_RUNTIME_BUNDLE_URL
+      # - CLINIQ_RUNTIME_BUNDLE_TOKEN

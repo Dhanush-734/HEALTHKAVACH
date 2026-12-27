@@ -202,22 +202,13 @@ docker run --rm -p 7860:7860 `
 
 Open `http://127.0.0.1:7860/` — on first boot, `scripts/docker_entrypoint.py` detects `/dataset` + `CLINIQ_HMAC_SECRET`, executes `python run.py --data /dataset` into persistent storage, and starts Uvicorn serving both `/api/v1/*` and the SPA.
 
-### Cloud Deploy (Render Blueprint / Railway / Hugging Face Spaces)
+### Cloud Deploy (Render Free Tier / Railway)
 
-- **Render (`render.yaml` included):**
+- **Render Free Tier (`render.yaml` included — No Credit Card Required):**
   1. In Render -> **New + -> Blueprint** (or **Web Service**), connect `Dhanush-734/HEALTHKAVACH` (`main`).
-  2. Render detects `render.yaml` + `Dockerfile` (`plan: standard` >= 2 GB RAM, persistent disk at `/data`, `healthCheckPath: /api/v1/health`).
-  3. Enter your generated `CLINIQ_HMAC_SECRET` when prompted (`python -c "import secrets; print(secrets.token_hex(32))"`).
-  4. Once live, populate `/data` once by opening Render **Shell** with your external dataset path (without committing CSVs to Git):
-     ```bash
-     python run.py --data /tmp/coherent-clinical-data-csv
-     ```
+  2. `render.yaml` uses `plan: free` (512 MB RAM, auto-generated `CLINIQ_HMAC_SECRET`, `/api/v1/health` check, zero paid disks required).
+  3. Render builds `Dockerfile` automatically and deploys an always-reachable public `https://<service>.onrender.com` URL (wakes up in ~30–40s after idle sleep).
+  4. Without uploaded datasets in Git, the Render instance starts cleanly in ready mode (`/api/v1/health`, architecture, UI shell). To optionally restore privacy-shielded aggregate state on stateless boot without adding data to Git, you can set private `CLINIQ_RUNTIME_BUNDLE_URL` and `CLINIQ_RUNTIME_BUNDLE_TOKEN` environment secrets in the Render dashboard.
 - **Railway (`railway.toml` included):**
   1. **New Project -> Deploy from GitHub repo** -> select `Dhanush-734/HEALTHKAVACH` (`railway.toml` sets `DOCKERFILE`, `/api/v1/health`, and `healthcheckTimeout = 360`).
-  2. Select a **>= 2 GB RAM** service plan, attach a **Volume** mounted at `/data`, and set:
-     - `CLINIQ_HMAC_SECRET` (secret)
-     - `CLINIQ_DUCKDB_PATH=/data/cliniq.duckdb`
-     - `CLINIQ_REPORTS_DIR=/data/reports`
-     - `CLINIQ_PROCESSED_DATA_DIR=/data/processed`
-  3. Run `python run.py --data <mounted_dataset_path>` once against the `/data` volume (stored persistently across redeploys).
-- **Hugging Face Spaces (Docker SDK, 16 GB free RAM):** Uses `PORT=7860` and UID `1000` automatically. Set `CLINIQ_HMAC_SECRET` in Space *Secrets* and attach persistent storage at `/data` with `CLINIQ_DUCKDB_PATH=/data/cliniq.duckdb` and `CLINIQ_REPORTS_DIR=/data/reports`.
+  2. Set `CLINIQ_HMAC_SECRET`, attach a persistent volume if desired (`CLINIQ_DUCKDB_PATH=/data/cliniq.duckdb`, `CLINIQ_REPORTS_DIR=/data/reports`), and run `python run.py --data <mounted_dataset_path>` once against the volume.
