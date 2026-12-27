@@ -1,0 +1,58 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Raw, processed, and clinical datasets (never commit patient data)
+*.csv
+*.tsv
+*.parquet
+*.zip
+*.tar.gz
+*.duckdb
+*.duckdb.wal
+*.db
+*.sqlite
+data/raw/
+data/processed/
+data/staging/
+coherent-clinical-data-csv/
+
+# Reports & generated outputs
+reports/*.json
+reports/*.csv
+reports/*.html
+reports/*.pdf
+reports/*.md
+!reports/README.md
+!reports/design_and_limitations.md
+!reports/final_verification_report.md
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+env/
+.coverage
+htmlcov/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+
+# Logs & OS artifacts
+logs/
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
